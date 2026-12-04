@@ -14,7 +14,8 @@ readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "MIT"}
 dependencies = [
-    "cryptography>=3.4.8",
+    "cryptography>=41.0.0,<44; python_full_version < '3.9.2'",
+    "cryptography>=50.0.2; python_full_version >= '3.9.2'",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -112,11 +113,6 @@ explicit_package_bases = true
 [[tool.mypy.overrides]]
 module = ["cryptography", "cryptography.*"]
 ignore_missing_imports = true
-
-[tool.uv]
-override-dependencies = [
-    "cryptography>=50.0.2; python_full_version >= '3.9.2'",
-]
 
 [tool.pylint.format]
 max-line-length = 120
