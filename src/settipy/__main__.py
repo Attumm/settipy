@@ -1,3 +1,4 @@
+"""Command-line entry point for ``python -m settipy``."""
 import sys
 
 from .core import run_cli
