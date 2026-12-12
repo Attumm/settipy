@@ -14,7 +14,7 @@ setup(
     long_description=long_description,
     long_description_content_type='text/markdown',
 
-    version='1.10.1',
+    version='2.0.0',
     py_modules=['settipy'],
     install_requires=['cryptography'],
     license='MIT',
