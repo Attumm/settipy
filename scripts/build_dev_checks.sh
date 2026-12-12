@@ -1,26 +1,32 @@
 #!/bin/bash
 set -e
+cd "$(dirname "$0")/.."
 
-rm -rf .venv_dev
-python3 -m venv .venv_dev
+source scripts/lib/env.sh
+source scripts/lib/checks.sh
+resolve_use_uv "$1"
+
+setup_env .venv_dev dev
 source .venv_dev/bin/activate
 
-pip install --upgrade pip
-pip install -e ".[dev]"
-
 # Type Check
-# python -m mypy
+python -m mypy
 
 # Doctype Check
-# darglint src/settipy/
+darglint src/settipy/
 
-# Multiple linters
-python -m pylama -i E501,E231 src
+# Security Check
+bandit -r src/settipy
+
+# Style checks: pycodestyle, pyflakes, mccabe (complexity limit 10)
+python -m pycodestyle src/settipy
+python -m pyflakes src/settipy
+check_complexity src/settipy/*.py
 
 # Unit tests
 python -m unittest discover -s tests
 
 # Docstring Check
-# pydocstyle src/settipy/
+pydocstyle src/settipy/
 
 deactivate

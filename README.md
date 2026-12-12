@@ -1,14 +1,20 @@
 # settipy
+
+[![PyPI](https://img.shields.io/pypi/v/settipy.svg)](https://pypi.org/project/settipy/)
+[![CI](https://github.com/Attumm/settipy/actions/workflows/ci.yml/badge.svg)](https://github.com/Attumm/settipy/actions/workflows/ci.yml)
+[![Documentation](https://img.shields.io/badge/docs-sphinx-blue.svg)](https://attumm.github.io/settipy/)
+[![Downloads](https://static.pepy.tech/badge/settipy/month)](https://pepy.tech/project/settipy)
+
 ## _settings should be simple, and with settipy it is._
 
 settings parses command line and environment variables on one line.
 And makes it available throughout the code base. Making using settings in your project as boring and unimportant as it should be.
 settings vars is as simple as:
-```go
+```python
 settipy.set("FOO", "default value", "help text")
 ```
 getting vars out has the same level of complexity as setting the value.
-```go
+```python
 settipy["FOO"]
 ```
 
@@ -22,7 +28,7 @@ Settipy offers a range of convenient features to help manage configuration setti
 
 * Encrypted storage: Settipy provides a secure method for storing sensitive information such as passwords, using a secret splitting technique that divides the data into two separate parts. This method ensures that an attacker would need access to both the process arguments and environment variables to reconstruct the full password, reducing the risk of unauthorized access.
 
-* Flexible parsing: Settipy can be used to parse a wide range of data types, including integers, floats, booleans, and strings. This makes it suitable for various use cases and simplifies the process of working with different types of configuration settings.
+* Flexible parsing: Settipy can be used to parse a wide range of data types, including integers, booleans, lists, dicts, and strings. This makes it suitable for various use cases and simplifies the process of working with different types of configuration settings.
 
 * Easy integration: Settipy is designed to be easy to integrate into your existing projects. Simply import the library and start using it to manage your configuration settings without any complex setup.
 
@@ -32,36 +38,38 @@ Settipy offers a range of convenient features to help manage configuration setti
 ## Example
 example of how to use. More can be found in the [example_project](https://github.com/Attumm/settipy/blob/main/example.py)
 ```python
+from settipy import settipy
+
 settipy.set("FOO", "default value", "handy help text")
 
 settipy.parse()
 
 print("foo = ", settipy["FOO"])
 ```
-The above go will produce program that can be used as follows.
-get handy help text set in the above example on the same line.
+The above code will produce a program that can be used as follows.
+Get handy help text set in the above example on the same line.
 This can get very handy when the project grows and is used in different environments
-```python
+```sh
 $ python example.py --help
-Usage of example.py:
-  -FOO string
-      handy help text (default "default value")
+usage of example.py
+	-FOO str - default: default value
+		handy help text
 ```
 
 When no value is given, default value is used
-```python
+```sh
 $ python example.py
 foo = default value
 ```
 
 Running the binary with command line input
-```python
+```sh
 $ python example.py -FOO bar
 foo = bar
 ```
 Running the binary with environment variable
-```python
-$ FOO=ok;python example.py
+```sh
+$ FOO=ok python example.py
 foo = ok
 ```
 
@@ -78,51 +86,51 @@ The priority order is as follows
 settipy supports different types. It's possible to use the method "get".
 But to be more clear to the reader of the code you can add the type e.g "get_bool".
 ```python
-// string
+# string
 settipy.set("FOO", "default", "help text")
 settipy["FOO"]
 
-// integer
-settipy.set_int("FOO", 42, "help text")
-settipy["FOO"]
+# integer
+settipy.set_int("FOO_INT", 42, "help text")
+settipy["FOO_INT"]
 
-// boolean
-settipy.set_bool("FOO", True, "help text")
-settipy["FOO"]
+# boolean
+settipy.set_bool("FOO_BOOL", True, "help text")
+settipy["FOO_BOOL"]
 
-// list
-settipy.set_list("FOO", [1, 2, 3], "help text", sep=".")
-settipy["FOO"]
+# list
+settipy.set_list("FOO_LIST", [1, 2, 3], "help text", sep=".")
+settipy["FOO_LIST"]
 
 dic = {
-   "foo": ["bar",],
-   "foo1": ["bar1", "bar2"]
+    "foo": ["bar"],
+    "foo1": ["bar1", "bar2"],
 }
-settipy.set_dict("foodict", dic, "dict with lists", item_sep=";", key_sep=";", sep=",")
+settipy.set_dict_list("foodict", dic, "dict with lists", item_sep=";", key_sep=":", sep=",")
 settipy["foodict"]
 ```
 
 ## Var Should be set
-settipy supports different types.
+settipy supports required settings via `should=True`.
 ```python
-// string
 settipy.set("foshure", True, "handy message", should=True)
 ```
 
-```$ python3 example.py --hamlet_too
+```sh
+$ python3 example.py --hamlet_too
 flag: foshure handy message: should be set
 ```
 
 ## Verbose mode
-Run the variables that are set before your programs runs, this can help with debugging or in production.
-It's possible to hide variables with setting `password=True`
-Either run the program with `--settipy-verbose` as cli argument or `settipy.parse(verbose=True)`
+Print the variables that are set before your program runs, this can help with debugging or in production.
+It's possible to hide variables with setting `password=True`.
+Either run the program with `--settipy-verbose` as cli argument or `settipy.parse(verbose=True)`.
 
 ## Encryption of passwords
 
 Why use Settipy's encryption feature?
 
-While dedicated security solutions such as Vault provide more comprehensive protection, they can time-consuming or to complex for simple app. This can lead to situations where security is neglected or postponed.
+While dedicated security solutions such as Vault provide more comprehensive protection, they can be time-consuming or too complex for simple apps. This can lead to situations where security is neglected or postponed.
 Settipy's encryption offers a significantly more secure method of storing sensitive information compared to storing it in plaintext. In some scenarios, this secret splitting technique can provide an adequate level of security, making it a practical and accessible choice for developers.
 By dividing a password or other sensitive data into two separate parts, Settipy ensures that an attacker would need access to both the process arguments and environment variables to reconstruct the full password. This approach effectively reduces the risk of unauthorized access and presents a user-friendly solution for securing sensitive data in your application.
 
@@ -132,7 +140,7 @@ By dividing a password or other sensitive data into two separate parts, Settipy 
 
 
 Run the following command to get a prompt for your password.
-```python
+```sh
 python3 -m settipy --settipy-mode generate
 Password:
 
@@ -148,7 +156,7 @@ export DBPASS=64a9433eae7ccceee2fc0edaa55aae783460f836f8d43c507e9190defc612a930f
 ```
 
 Run your application
-```python
+```sh
 python main.py --DBPASS=wNn30Cp3tJPNVvm4OsNYUr42BjY0pRSm
 ```
 
@@ -173,14 +181,6 @@ password = settipy.get_encrypted("DBPASS")
 $ pip install settipy
 ```
 
-## Future features
-
-* Add Typing
-* Use logging
-* Add to Readme features such as 'should_if', 'options'.
-
 ## License
 
 MIT
-
-
