@@ -1,0 +1,27 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+.venv_dev/
+venv/
+env/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+src/*.egg-info/
+
+# Unit test / coverage / typecheck reports
+.coverage
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store

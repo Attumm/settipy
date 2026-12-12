@@ -133,18 +133,18 @@ By dividing a password or other sensitive data into two separate parts, Settipy 
 
 Run the following command to get a prompt for your password.
 ```python
- python3 settipy.py --settipy-mode generate
+python3 -m settipy --settipy-mode generate
 Password:
 
 cli: wNn30Cp3tJPNVvm4OsNYUr42BjY0pRSm
-env: a55aae783460f836f8d43c507e9190defc612a930fda9cfd4d
+env: 64a9433eae7ccceee2fc0edaa55aae783460f836f8d43c507e9190defc612a930fda9cfd4d
 
-python3 settipy.py -settipy-mode decrypt -settipy-key wNn30Cp3tJPNVvm4OsNYUr42BjY0pRSm -settipy-input a55aae783460f836f8d43c507e9190defc612a930fda9cfd4d
+python3 -m settipy -settipy-mode decrypt -settipy-key wNn30Cp3tJPNVvm4OsNYUr42BjY0pRSm -settipy-input 64a9433eae7ccceee2fc0edaa55aae783460f836f8d43c507e9190defc612a930fda9cfd4d
 ```
 
 Store the env value in your environment
 ```sh
-export DBPASS=wNn30Cp3tJPNVvm4OsNYUr42BjY0pRSm
+export DBPASS=64a9433eae7ccceee2fc0edaa55aae783460f836f8d43c507e9190defc612a930fda9cfd4d
 ```
 
 Run your application
@@ -178,7 +178,6 @@ $ pip install settipy
 * Add Typing
 * Use logging
 * Add to Readme features such as 'should_if', 'options'.
-* Add options that are available to user, when input is not part of options.
 
 ## License
 
