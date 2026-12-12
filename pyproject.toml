@@ -8,7 +8,7 @@ packages = ["settipy"]
 
 [project]
 name = "settipy"
-version = "1.10.1"
+version = "2.0.0"
 description = "settings should be simple, boring and forget-able. With settipy it will be just that."
 authors = [
     {name = "Melvin Bijman", email = "bijman.m.m@gmail.com"},
