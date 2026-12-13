@@ -1,3 +1,4 @@
+import io
 import os
 import sys
 
@@ -5,6 +6,8 @@ import unittest
 from unittest import mock
 
 import importlib
+
+from cryptography.exceptions import InvalidTag
 
 import settipy
 
@@ -517,6 +520,170 @@ class TestEncrypted(unittest.TestCase):
                 )
                 setpy.parse()
                 self.assertEqual(expected, setpy.get_encrypted("FOOBAR"))
+
+    def test_random_nonce_unique_per_encryption_and_roundtrip(self):
+        key = settipy.generate_key()
+        self.assertEqual(32, len(key))
+
+        secret = "correct-horse-battery-staple"
+        payload1 = settipy.encrypt(key, secret)
+        payload2 = settipy.encrypt(key, secret)
+        self.assertNotEqual(payload1, payload2)
+        self.assertGreaterEqual(len(bytes.fromhex(payload1)), 28)
+
+        self.assertEqual(secret, settipy.decrypt(key, payload1).decode("utf-8"))
+        self.assertEqual(secret, settipy.decrypt(key, payload2).decode("utf-8"))
+
+        setpy = settipy.settipy
+        patched_argv = ["./foo.py", f"--DBPASS={key}"]
+        patched_environ = {"DBPASS": payload1}
+        with mock.patch.object(sys, "argv", patched_argv):
+            with mock.patch.dict(os.environ, patched_environ, clear=True):
+                setpy.set("DBPASS", "fallback", "db secret", encrypted=True)
+                setpy.parse()
+                self.assertEqual(secret, setpy.get_encrypted("DBPASS"))
+
+    def test_explicit_nonce_and_short_legacy_payload_and_tamper(self):
+        key = settipy.generate_key()
+        custom_nonce = os.urandom(12)
+        ct = settipy.encrypt(key, "hi", nonce=custom_nonce)
+        self.assertEqual(b"hi", settipy.decrypt(key, ct, nonce=custom_nonce))
+
+        # Short (<12 char) payload encrypted with legacy static nonce still decrypts
+        legacy_short = settipy.encrypt_with_nonce(key, "short", settipy.LEGACY_NONCE)
+        self.assertEqual(b"short", settipy.decrypt(key, legacy_short))
+
+        # Tampered payload fails authentication
+        payload = settipy.encrypt(key, "top-secret")
+        flipped = ("0" if payload[-1] != "0" else "1")
+        tampered = payload[:-1] + flipped
+        with self.assertRaises(InvalidTag):
+            settipy.decrypt(key, tampered)
+
+    def test_cli_generate_encrypt_decrypt_modes(self):
+        # Generate mode with random key
+        gen_out = io.StringIO()
+        gen_err = io.StringIO()
+        rc = settipy.run_cli(
+            argv=["settipy", "--settipy-mode=generate"],
+            stdin=io.StringIO("my-cli-secret\n"),
+            stdout=gen_out,
+            stderr=gen_err,
+        )
+        self.assertEqual(0, rc)
+        lines = [line.strip() for line in gen_out.getvalue().splitlines() if line.strip()]
+        cli_key = next(line.split("cli: ", 1)[1] for line in lines if line.startswith("cli: "))
+        env_payload = next(line.split("env: ", 1)[1] for line in lines if line.startswith("env: "))
+
+        dec_out = io.StringIO()
+        rc = settipy.run_cli(
+            argv=["settipy", "-settipy-mode", "decrypt", "-settipy-key", cli_key, "-settipy-input", env_payload],
+            stdout=dec_out,
+            stderr=io.StringIO(),
+        )
+        self.assertEqual(0, rc)
+        self.assertEqual("my-cli-secret", dec_out.getvalue().strip())
+
+        # Generate mode with explicit key (regression test for custom key branch)
+        custom_key = settipy.generate_key()
+        custom_out = io.StringIO()
+        custom_err = io.StringIO()
+        rc = settipy.run_cli(
+            argv=["settipy", "--settipy-mode=generate", f"--settipy-key={custom_key}"],
+            stdin=io.StringIO("custom-key-secret\n"),
+            stdout=custom_out,
+            stderr=custom_err,
+        )
+        self.assertEqual(0, rc)
+        self.assertIn("best practice", custom_err.getvalue())
+        custom_lines = [line.strip() for line in custom_out.getvalue().splitlines() if line.strip()]
+        custom_payload = next(line.split("env: ", 1)[1] for line in custom_lines if line.startswith("env: "))
+        self.assertEqual("custom-key-secret", settipy.decrypt(custom_key, custom_payload).decode("utf-8"))
+
+
+class TestQuirksAndPolish(unittest.TestCase):
+
+    def setUp(self):
+        importlib.reload(settipy)
+
+    def test_verbose_prints_resolved_values_without_debug_noise_or_secrets(self):
+        setpy = settipy.settipy
+        patched_argv = ["./foo.py", "--CLI_VAR=from_cli", "--settipy-verbose"]
+        patched_environ = {"ENV_VAR": "from_env", "SECRET_PW": "s3cr3t"}
+        buf = io.StringIO()
+
+        with mock.patch.object(sys, "argv", patched_argv):
+            with mock.patch.dict(os.environ, patched_environ, clear=True):
+                with mock.patch("sys.stdout", buf):
+                    setpy.set("CLI_VAR", "default_cli", "cli var")
+                    setpy.set("ENV_VAR", "default_env", "env var")
+                    setpy.set("DEF_VAR", "default_only", "def var")
+                    setpy.set("SECRET_PW", "default_pw", "pw var", password=True)
+                    setpy.parse()
+
+        output = buf.getvalue()
+        self.assertNotIn("False True", output)
+        self.assertNotIn("True False", output)
+        self.assertIn("starting ./foo.py with vars:", output)
+        self.assertIn("\t-CLI_VAR: from_cli", output)
+        self.assertIn("\t-ENV_VAR: from_env", output)
+        self.assertIn("\t-DEF_VAR: default_only", output)
+        self.assertNotIn("SECRET_PW", output)
+        self.assertNotIn("s3cr3t", output)
+
+    def test_validation_does_not_short_circuit_and_shows_allowed_options(self):
+        setpy = settipy.settipy
+        patched_argv = ["./foo.py", "--TRIGGER=1", "--MODE=invalid"]
+        patched_environ = {}
+        buf = io.StringIO()
+
+        with mock.patch.object(sys, "argv", patched_argv):
+            with mock.patch.dict(os.environ, patched_environ, clear=True):
+                with mock.patch("sys.stdout", buf):
+                    setpy.set("REQUIRED_VAR", "", "must provide", should=True)
+                    setpy.set("TRIGGER", "", "trigger flag")
+                    setpy.set("DEPENDENT_VAR", "", "needed with trigger", should_if=["TRIGGER"])
+                    setpy.set("MODE", "dev", "deploy mode", options=["dev", "staging", "prod"])
+
+                    with self.assertRaises(SystemExit) as ctx:
+                        setpy.parse()
+                    self.assertEqual(1, ctx.exception.code)
+
+        output = buf.getvalue()
+        self.assertIn("flag: REQUIRED_VAR must provide: should be set", output)
+        self.assertIn("flag: DEPENDENT_VAR if one of the following flags are set then this flag must be set", output)
+        self.assertIn("flag: MODE invalid: is not part of allowed options ['dev', 'staging', 'prod']", output)
+
+    def test_cli_equals_syntax_all_types(self):
+        setpy = settipy.settipy
+        patched_argv = [
+            "./foo.py",
+            "-str_flag=hello=world",
+            "--int_flag=-42",
+            "--bool_false=false",
+            "-bool_true=YES",
+            "--bool_bare",
+            "-list_flag=x,y,z",
+            "--dict_flag=k1:v1;k2:v2",
+        ]
+        with mock.patch.object(sys, "argv", patched_argv):
+            with mock.patch.dict(os.environ, {}, clear=True):
+                setpy.set("str_flag", "def", "msg")
+                setpy.set_int("int_flag", 0, "msg")
+                setpy.set_bool("bool_false", True, "msg")
+                setpy.set_bool("bool_true", False, "msg")
+                setpy.set_bool("bool_bare", False, "msg")
+                setpy.set_list("list_flag", [], "msg")
+                setpy.set_dict("dict_flag", {}, "msg")
+                setpy.parse()
+
+                self.assertEqual("hello=world", setpy["str_flag"])
+                self.assertEqual(-42, setpy["int_flag"])
+                self.assertFalse(setpy["bool_false"])
+                self.assertTrue(setpy["bool_true"])
+                self.assertTrue(setpy["bool_bare"])
+                self.assertEqual(["x", "y", "z"], setpy["list_flag"])
+                self.assertEqual({"k1": "v1", "k2": "v2"}, setpy["dict_flag"])
 
 
 if __name__ == '__main__':
